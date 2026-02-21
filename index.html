@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>YOU CAN'T ESCAPE</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Comic+Neue:wght@700&display=swap');
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #111;
+    overflow: hidden;
+    height: 100vh; width: 100vw;
+    font-family: 'Comic Neue', 'Comic Sans MS', cursive;
+  }
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(45deg,#ff000022 0px,#ff000022 10px,#0000ff22 10px,#0000ff22 20px);
+    animation: bgFlash 0.15s infinite;
+    pointer-events: none; z-index: 0;
+  }
+  @keyframes bgFlash { 0%,100%{opacity:1}50%{opacity:0} }
+
+  .popup {
+    position: fixed;
+    width: 300px;
+    background: linear-gradient(135deg,#ff0066,#ffff00,#00ffff,#ff00ff);
+    background-size: 400% 400%;
+    animation: gradientShift 0.3s infinite;
+    border: 4px solid #fff;
+    border-radius: 12px;
+    box-shadow: 0 0 40px #ff00ff, 0 0 80px #00ffff, 0 0 120px #ff0000;
+    z-index: 9999;
+    overflow: hidden;
+    will-change: transform, filter, left, top;
+  }
+  @keyframes gradientShift {
+    0%{background-position:0% 50%} 50%{background-position:100% 50%} 100%{background-position:0% 50%}
+  }
+  .popup-title-bar {
+    background: rgba(0,0,0,0.8);
+    padding: 8px 12px;
+    display: flex; justify-content: space-between; align-items: center;
+    border-bottom: 2px solid #ff0066;
+  }
+  .popup-title-bar span { color:#ff0; font-size:12px; font-weight:bold; animation: titleFlicker 0.1s infinite; }
+  @keyframes titleFlicker { 0%,100%{color:#ff0}50%{color:#f0f} }
+  .close-btn {
+    background:#f00; border:none; color:white; font-weight:bold;
+    width:20px; height:20px; border-radius:50%; cursor:pointer; font-size:12px;
+  }
+  .popup-body { padding: 16px; text-align: center; background: rgba(0,0,0,0.8); }
+  .popup-body h2 { font-size: 18px; color:#fff; text-shadow: 0 0 10px #f0f, 2px 2px 0 #f00; animation: textWobble 0.1s infinite; margin-bottom:8px; }
+  @keyframes textWobble { 0%{transform:rotate(-3deg) scale(1.1)} 50%{transform:rotate(3deg) scale(0.9)} 100%{transform:rotate(-3deg) scale(1.1)} }
+  .popup-body p { color:#ff0; font-size:12px; margin-bottom:12px; animation: colorCycle 0.2s infinite; }
+  @keyframes colorCycle { 0%{color:#ff0}25%{color:#0ff}50%{color:#f0f}75%{color:#0f0}100%{color:#ff0} }
+  .popup-btn {
+    background:#ff0066; color:white; border:2px solid #fff; border-radius:6px;
+    padding:8px 14px; font-family:'Comic Neue',cursive; font-size:14px; font-weight:bold;
+    cursor:pointer; margin:3px; animation: btnShake 0.08s infinite;
+  }
+  .popup-btn:hover { background:#0f6; color:#000; }
+  @keyframes btnShake { 0%{transform:translateX(-2px) rotate(-1deg)} 50%{transform:translateX(2px) rotate(1deg)} 100%{transform:translateX(-2px) rotate(-1deg)} }
+
+  .particle { position:fixed; pointer-events:none; z-index:500; border-radius:50%; animation: fall linear forwards; }
+  .emoji-rain { position:fixed; top:-60px; pointer-events:none; z-index:9998; animation: fall linear forwards; }
+  @keyframes fall { to { transform: translateY(115vh) rotate(1080deg); opacity:0; } }
+
+  canvas#gpuCanvas {
+    position: fixed; inset: 0; width:100%; height:100%;
+    pointer-events:none; z-index:1; opacity:0.2;
+  }
+
+  #hud {
+    position:fixed; bottom:10px; right:10px; color:#ff0;
+    font-family:monospace; font-size:12px; z-index:99999;
+    text-shadow: 0 0 8px #f0f; line-height:1.8;
+    background: rgba(0,0,0,0.6); padding: 8px; border-radius:6px;
+  }
+
+  #start-screen {
+    position:fixed; inset:0; background:#000; z-index:999999;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px;
+  }
+  #start-screen h1 { color:#ff0; font-size:36px; text-align:center; text-shadow:0 0 20px #f0f; animation: textWobble 0.5s infinite; }
+  #start-screen p { color:#f88; font-family:monospace; font-size:13px; text-align:center; max-width:420px; line-height:1.6; }
+  #start-btn {
+    background:#ff0066; color:white; border:3px solid #fff; border-radius:12px;
+    padding:16px 40px; font-size:20px; font-family:'Comic Neue',cursive; font-weight:bold; cursor:pointer;
+  }
+  #start-btn:hover { background:#0fc; color:#000; }
+</style>
+</head>
+<body>
+
+<canvas id="gpuCanvas"></canvas>
+
+<div id="start-screen">
+  <h1>💀 MAXIMUM CHAOS 💀</h1>
+  <p>⚠️ WARNING: This WILL lag your computer.<br>Heavy GPU rendering, DOM flooding, CPU-burning loops, and dozens of simultaneous audio nodes.<br><br>You have been warned.</p>
+  <button id="start-btn" onclick="startChaos()">💥 DESTROY MY COMPUTER 💥</button>
+</div>
+
+<div id="hud" style="display:none">
+  📦 Popups: <span id="cnt">0</span><br>
+  🧱 DOM nodes: <span id="domcnt">0</span><br>
+  🎵 Audio nodes: <span id="audiocnt">0</span><br>
+  🔥 CPU loops: <span id="cpucnt">0</span>
+</div>
+
+<script>
+var audioCtx = null;
+var popupCount = 0;
+var activeAudioNodes = 0;
+var cpuLoops = 0;
+var running = false;
+var memoryHog = [];
+
+// ─── GPU TORTURE ──────────────────────────────────────────────────────────
+var canvas = document.getElementById('gpuCanvas');
+var ctx2d = canvas.getContext('2d');
+
+function resizeCanvas() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+
+function gpuHammer() {
+  if (running) {
+    for (var i = 0; i < 800; i++) {
+      var x = Math.random() * canvas.width;
+      var y = Math.random() * canvas.height;
+      var r = 20 + Math.random() * 80;
+      var grad = ctx2d.createRadialGradient(x, y, 0, x, y, r);
+      grad.addColorStop(0, 'hsl(' + (Math.random()*360) + ',100%,70%)');
+      grad.addColorStop(1, 'hsl(' + (Math.random()*360) + ',100%,10%)');
+      ctx2d.fillStyle = grad;
+      ctx2d.beginPath();
+      ctx2d.arc(x, y, r, 0, Math.PI * 2);
+      ctx2d.fill();
+    }
+    for (var j = 0; j < 500; j++) {
+      ctx2d.strokeStyle = 'hsl(' + (Math.random()*360) + ',100%,60%)';
+      ctx2d.lineWidth = Math.random() * 5;
+      ctx2d.beginPath();
+      ctx2d.moveTo(Math.random()*canvas.width, Math.random()*canvas.height);
+      ctx2d.lineTo(Math.random()*canvas.width, Math.random()*canvas.height);
+      ctx2d.stroke();
+    }
+  }
+  requestAnimationFrame(gpuHammer);
+}
+requestAnimationFrame(gpuHammer);
+
+// ─── CPU TORTURE ──────────────────────────────────────────────────────────
+function cpuBurn() {
+  if (!running) return;
+  var x = 0;
+  for (var i = 0; i < 80000; i++) {
+    x += Math.sqrt(i) * Math.sin(i) * Math.cos(i);
+    x = x % 999999;
+  }
+  var arr = new Float64Array(5000);
+  for (var i2 = 0; i2 < arr.length; i2++) arr[i2] = Math.random() * x;
+  arr.sort();
+  cpuLoops++;
+}
+setInterval(cpuBurn, 16);
+setInterval(cpuBurn, 17);
+setInterval(cpuBurn, 19);
+setInterval(cpuBurn, 50);
+
+// ─── MEMORY PRESSURE ─────────────────────────────────────────────────────
+function eatMemory() {
+  if (!running) return;
+  var chunk = new Float64Array(125000);
+  for (var i = 0; i < chunk.length; i++) chunk[i] = Math.random();
+  memoryHog.push(chunk);
+  if (memoryHog.length > 300) memoryHog.splice(0, 10);
+}
+
+// ─── DOM BOMB ────────────────────────────────────────────────────────────
+function domBomb() {
+  if (!running) return;
+  for (var i = 0; i < 30; i++) {
+    var el = document.createElement('div');
+    el.className = 'particle';
+    el.style.left = (Math.random()*100) + 'vw';
+    el.style.top = (Math.random()*100) + 'vh';
+    el.style.width = (4+Math.random()*20) + 'px';
+    el.style.height = el.style.width;
+    el.style.background = 'hsl(' + (Math.random()*360) + ',100%,60%)';
+    el.style.boxShadow = '0 0 ' + (Math.random()*20) + 'px hsl(' + (Math.random()*360) + ',100%,80%)';
+    el.style.animationDuration = (0.5+Math.random()*2) + 's';
+    document.body.appendChild(el);
+    (function(e){ setTimeout(function(){ e.remove(); }, 2500); })(el);
+  }
+}
+
+// ─── AUDIO HAMMER ────────────────────────────────────────────────────────
+function audioHammer() {
+  if (!audioCtx || !running) return;
+  for (var i = 0; i < 8; i++) {
+    try {
+      var osc = audioCtx.createOscillator();
+      var gain = audioCtx.createGain();
+      var filter = audioCtx.createBiquadFilter();
+      var distortion = audioCtx.createWaveShaper();
+
+      var curve = new Float32Array(512);
+      for (var j = 0; j < 512; j++) {
+        var xv = (j * 2) / 512 - 1;
+        curve[j] = (Math.PI + 300) * xv / (Math.PI + 300 * Math.abs(xv));
+      }
+      distortion.curve = curve;
+
+      osc.connect(distortion);
+      distortion.connect(filter);
+      filter.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      var ftypes = ['lowpass','highpass','bandpass'];
+      var otypes = ['sawtooth','square','triangle','sine'];
+      filter.type = ftypes[Math.floor(Math.random()*3)];
+      filter.frequency.value = 200 + Math.random() * 3000;
+      osc.frequency.value = 80 + Math.random() * 2000;
+      osc.type = otypes[Math.floor(Math.random()*4)];
+      gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.6);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.6);
+      activeAudioNodes++;
+      osc.onended = function() { activeAudioNodes--; };
+    } catch(e) {}
+  }
+}
+
+// ─── POPUPS ───────────────────────────────────────────────────────────────
+var msgs = [
+  {t:'🎉 YOU WON!!!', b:'Click OK to claim your prize!!!'},
+  {t:'⚠️ 69,420 VIRUSES', b:'Your PC is completely destroyed!!!'},
+  {t:'💰 CONGRATULATIONS', b:"You're the 1,000,000th visitor!"},
+  {t:'🔥 HOT SINGLES', b:'in your area want to meet YOU!'},
+  {t:'💻 FATAL ERROR', b:'SYSTEM32 has been deleted.'},
+  {t:'👾 ALIEN DETECTED', b:'Life found on your hard drive.'},
+  {t:'😱 KERNEL PANIC', b:'Press F to pay respects to your CPU.'},
+  {t:'🚨 FBI OPEN UP', b:'We have detected your search history.'},
+  {t:'💣 SELF DESTRUCT', b:'Initiated in 3... 2... 1...'},
+  {t:'🤡 HAHA GOT YOU', b:'Your data is now on the dark web.'},
+];
+
+function spawnPopup() {
+  if (!running) return;
+  popupCount++;
+  var popup = document.createElement('div');
+  popup.className = 'popup';
+  var m = msgs[Math.floor(Math.random() * msgs.length)];
+  popup.innerHTML =
+    '<div class="popup-title-bar">' +
+      '<span>⚡ winlogon.exe — NOT RESPONDING</span>' +
+      '<button class="close-btn" onclick="window.onClose(this)">✕</button>' +
+    '</div>' +
+    '<div class="popup-body">' +
+      '<h2>' + m.t + '</h2>' +
+      '<p>' + m.b + '</p>' +
+      '<button class="popup-btn" onclick="window.onOK(this)">OK</button>' +
+      '<button class="popup-btn" onclick="window.onOK(this)">Cancel</button>' +
+      '<button class="popup-btn" onclick="window.onOK(this)">Yes</button>' +
+    '</div>';
+
+  var maxX = Math.max(10, window.innerWidth - 320);
+  var maxY = Math.max(10, window.innerHeight - 180);
+  var x = Math.random() * maxX;
+  var y = Math.random() * maxY;
+  var vx = (Math.random()-0.5) * 10;
+  var vy = (Math.random()-0.5) * 10;
+  var hue = Math.random() * 360;
+
+  popup.style.left = x + 'px';
+  popup.style.top = y + 'px';
+
+  var move = setInterval(function() {
+    if (!document.body.contains(popup)) { clearInterval(move); return; }
+    x += vx; y += vy;
+    if (x < 0 || x > maxX) vx *= -1;
+    if (y < 0 || y > maxY) vy *= -1;
+    x = Math.max(0, Math.min(maxX, x));
+    y = Math.max(0, Math.min(maxY, y));
+    hue = (hue + 5) % 360;
+    popup.style.left = x + 'px';
+    popup.style.top = y + 'px';
+    popup.style.filter = 'hue-rotate(' + hue + 'deg) saturate(3) contrast(1.5)';
+  }, 16);
+
+  document.body.appendChild(popup);
+  var all = document.querySelectorAll('.popup');
+  if (all.length > 40) all[0].remove();
+}
+
+// ─── EMOJI RAIN ───────────────────────────────────────────────────────────
+var EMOJIS = ['💀','🔥','💥','⚡','🎉','👾','💩','🤡','😈','🐛','🚨','🎪','☢️','🤖','👁️','🌋'];
+function spawnEmoji() {
+  if (!running) return;
+  for (var i = 0; i < 5; i++) {
+    var el = document.createElement('div');
+    el.className = 'emoji-rain';
+    el.textContent = EMOJIS[Math.floor(Math.random()*EMOJIS.length)];
+    el.style.left = (Math.random()*100) + 'vw';
+    el.style.animationDuration = (0.5+Math.random()*1.5) + 's';
+    el.style.fontSize = (16+Math.random()*40) + 'px';
+    document.body.appendChild(el);
+    (function(e){ setTimeout(function(){ e.remove(); }, 2000); })(el);
+  }
+}
+
+// ─── HUD ─────────────────────────────────────────────────────────────────
+function updateHUD() {
+  document.getElementById('cnt').textContent = popupCount;
+  document.getElementById('domcnt').textContent = document.querySelectorAll('*').length;
+  document.getElementById('audiocnt').textContent = activeAudioNodes;
+  document.getElementById('cpucnt').textContent = cpuLoops;
+  cpuLoops = 0;
+}
+
+// ─── GLOBAL HANDLERS (required for inline onclick) ───────────────────────
+window.onOK = function(btn) {
+  btn.textContent = 'NICE TRY 😈';
+  audioHammer();
+  spawnPopup(); spawnPopup(); spawnPopup();
+  domBomb(); eatMemory();
+  setTimeout(function(){ btn.textContent = 'OK'; }, 600);
+};
+
+window.onClose = function(btn) {
+  btn.closest('.popup').remove();
+  spawnPopup(); spawnPopup(); spawnPopup(); spawnPopup();
+  audioHammer();
+};
+
+window.startChaos = function() {
+  document.getElementById('start-screen').style.display = 'none';
+  document.getElementById('hud').style.display = 'block';
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  running = true;
+
+  setInterval(spawnPopup, 600);
+  setInterval(spawnPopup, 900);
+  setInterval(audioHammer, 200);
+  setInterval(domBomb, 100);
+  setInterval(spawnEmoji, 80);
+  setInterval(eatMemory, 400);
+  setInterval(updateHUD, 500);
+
+  for (var i = 0; i < 8; i++) spawnPopup();
+  audioHammer(); audioHammer();
+  domBomb(); domBomb();
+};
+</script>
+</body>
+</html>
